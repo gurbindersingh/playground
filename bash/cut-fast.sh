@@ -17,7 +17,7 @@ Example:
   cut-fast.sh vid.mp4 -2:00 2:00-3:00 3:45-
 
 Output files use the form INPUT.1.EXT, INPUT.2.EXT, and so on.
-Existing output files are not overwritten.
+Existing output numbers are skipped.
 EOF
 }
 
@@ -62,6 +62,10 @@ for range in "$@"; do
   [[ -n "$start" || -n "$end" ]] || fail "invalid range: $range"
 
   output="${input_dir}/${stem}.${clip_number}${extension}"
+  while [[ -e "$output" || -L "$output" ]]; do
+    ((clip_number += 1))
+    output="${input_dir}/${stem}.${clip_number}${extension}"
+  done
 
   ffmpeg_args=(ffmpeg -hide_banner -nostdin)
   [[ -n "$start" ]] && ffmpeg_args+=(-ss "$start")
