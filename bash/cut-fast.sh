@@ -53,6 +53,8 @@ extension=".${input_name##*.}"
 
 clip_number=1
 for range in "$@"; do
+  # If it's an empty string, skip it
+  [[ -n "$range" ]] || continue
   [[ "$range" == *-* ]] || fail "invalid range: $range"
 
   start="${range%%-*}"
