@@ -2,22 +2,27 @@
   "name": "scraper",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
-  "scripts": {},
+  "type": "module",
+  "main": "./src/twi_scraper.ts",
+  "scripts": {
+    "start": "node src/twi_scraper.ts",
+    "debug": "LOG_LEVEL=DEBUG node src/twi_scraper.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.9.0",
+  "engines": {
+    "node": ">=24"
+  },
   "devDependencies": {
-    "@playwright/test": "^1.55.0",
     "@types/node": "^24.3.1",
-    "@types/bun": "latest"
+    "typescript": "^5.9.2"
   },
   "private": true,
-  "peerDependencies": {
-    "typescript": "^5"
-  },
   "dependencies": {
+    "@playwright/test": "^1.55.0",
     "cheerio": "^1.1.2"
   }
 }

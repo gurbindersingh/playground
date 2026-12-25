@@ -1,21 +1,49 @@
-import { ConsoleHandler, Logger } from "@std/log";
-import type { LevelName } from "@std/log";
+const levels = {
+  DEBUG: 10,
+  INFO: 20,
+  WARNING: 30,
+  ERROR: 40,
+  CRITICAL: 50,
+} as const;
 
-const level = (Deno.env.get("LOG_LEVEL")?.toUpperCase() || "INFO") as LevelName;
+type LogLevel = keyof typeof levels;
 
-const handler = new ConsoleHandler("DEBUG", {
-  formatter: (record) => {
-    const t = record.datetime;
-    const date = [t.getFullYear(), t.getMonth() + 1, t.getDate()]
-      .map((n) => String(n).padStart(2, "0"))
-      .join("-");
-    const time = [t.getHours(), t.getMinutes(), t.getSeconds()]
-      .map((n) => String(n).padStart(2, "0"))
-      .join(":");
-    return `[${date} ${time}] ${record.levelName.padEnd(8)} ${record.loggerName.padEnd(15)} ${record.msg}`;
-  },
-});
+const requestedLevel = process.env.LOG_LEVEL?.toUpperCase() ?? "INFO";
+const configuredLevel: LogLevel = requestedLevel === "WARN"
+  ? "WARNING"
+  : requestedLevel in levels
+  ? requestedLevel as LogLevel
+  : "INFO";
+
+function formatLog(level: LogLevel, name: string, message: string) {
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return `[${date} ${time}] ${level.padEnd(8)} ${name.padEnd(15)} ${message}`;
+}
 
 export function getLogger(name: string) {
-  return new Logger(name, level, { handlers: [handler] });
+  function write(level: LogLevel, message: string) {
+    if (levels[level] < levels[configuredLevel]) return;
+
+    const formatted = formatLog(level, name, message);
+    if (level === "ERROR" || level === "CRITICAL") {
+      console.error(formatted);
+    } else if (level === "WARNING") {
+      console.warn(formatted);
+    } else {
+      console.log(formatted);
+    }
+  }
+
+  return {
+    debug: (message: string) => write("DEBUG", message),
+    info: (message: string) => write("INFO", message),
+    warn: (message: string) => write("WARNING", message),
+    error: (message: string) => write("ERROR", message),
+  };
 }

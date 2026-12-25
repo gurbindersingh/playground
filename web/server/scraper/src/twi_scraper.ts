@@ -163,14 +163,14 @@ async function main() {
     ? await Promise.all(newPagesConfigs.map((conf) => readFile(conf.saveTo)))
     : await scrapePages(newPagesConfigs);
 
-  cleanUpPages(
+  await cleanUpPages(
     newPagesConfigs
       // FIXME: the clean up function expects the file name, not full path
       .map((conf) => conf.saveTo)
       .sort((a, b) => a.localeCompare(b)),
     configs,
   );
-  saveNewLinks(newPagesConfigs, configs);
+  await saveNewLinks(newPagesConfigs, configs);
 }
 
 main().then(() => logger.info("Done."));

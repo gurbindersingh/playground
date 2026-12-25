@@ -1,12 +1,18 @@
 import { appendFileSync, copyFileSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import {
+  readFile as readTextFile,
+  readdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getLogger } from "./logger.ts";
 
 const logger = getLogger("file_util");
 
 export function getProjectRoot() {
-  return new URL("../..", import.meta.url).pathname;
+  return fileURLToPath(new URL("../..", import.meta.url));
 }
 
 export function pathFromRoot(...paths: string[]) {
@@ -32,27 +38,27 @@ export function appendToFile(content: string, ...paths: string[]) {
 
 export async function saveFile(content: string, ...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
-  await Deno.writeTextFile(filePath, content);
+  await writeFile(filePath, content, "utf8");
   logger.debug(`Saved file ${filePath}.`);
 }
 
 export async function readFile(...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
   try {
-    await Deno.stat(filePath);
+    await stat(filePath);
   } catch {
     logger.error(`File not found: ${filePath}`);
     throw Error(`File ${filePath} does not exist.`);
   }
   logger.debug(`Retrieving file ${filePath}.`);
-  return Deno.readTextFile(filePath);
+  return readTextFile(filePath, "utf8");
 }
 
 export async function fileExists(...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
   let exists: boolean;
   try {
-    await Deno.stat(filePath);
+    await stat(filePath);
     exists = true;
   } catch {
     exists = false;

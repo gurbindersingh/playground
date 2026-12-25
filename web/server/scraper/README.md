@@ -1,15 +1,17 @@
 # scraper
 
-To install dependencies:
+This scraper requires Node.js 24 or later and pnpm.
+
+Install dependencies:
 
 ```bash
-bun install
+pnpm install
 ```
 
-To run:
+Run the scraper:
 
 ```bash
-bun run index.js
+pnpm start
 ```
 
-This project was created using `bun init` in bun v1.2.21. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARN`, `ERROR`, or `CRITICAL` to change the log level. The default is `INFO`.
