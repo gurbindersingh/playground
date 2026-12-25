@@ -96,7 +96,7 @@ async function cleanUpPages(
         cleanedPage,
         configs.dataDirectory,
         configs.savedPages.cleaned,
-        filePath,
+        path.basename(filePath),
       );
   }
 }

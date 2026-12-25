@@ -38,8 +38,8 @@ export function appendToFile(content: string, ...paths: string[]) {
 
 export async function saveFile(content: string, ...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
+  logger.debug(`Saving file ${filePath}.`);
   await writeFile(filePath, content, "utf8");
-  logger.debug(`Saved file ${filePath}.`);
 }
 
 export async function readFile(...paths: string[]) {
