@@ -1,12 +1,12 @@
 import path from "node:path";
-import { getConfigs } from "../configs/twi-scraper.ts";
-import { reduceToText } from "./extractors.ts";
+import { reduceToText } from "./html_extractors.ts";
+import type { ScraperConfig } from "./types.ts";
 import { readFile, saveFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
 
 const logger = getLogger("twi_scraper");
 
-export async function cleanUpPages(filePaths: string[], configs: ReturnType<typeof getConfigs>) {
+export async function cleanUpPages(filePaths: string[], configs: ScraperConfig) {
   if (filePaths.length < 1) {
     logger.error("cleanUpPages called with empty array.");
     throw Error("Empty array");

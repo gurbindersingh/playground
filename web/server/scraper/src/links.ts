@@ -1,6 +1,6 @@
 import path from "node:path";
-import { getConfigs } from "../configs/twi-scraper.ts";
-import { extractLinks } from "./extractors.ts";
+import { extractLinks } from "./html_extractors.ts";
+import type { ScraperConfig } from "./types.ts";
 import { appendToFileWithBackup, fileExists, readFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
 
@@ -14,7 +14,7 @@ const logger = getLogger("twi_scraper");
  * @param configs Scraper configs.
  * @returns A list of URLs that have not already been scraped.
  */
-export async function extractNewLinks(html: string, configs: ReturnType<typeof getConfigs>) {
+export async function extractNewLinks(html: string, configs: ScraperConfig) {
   logger.info("Extracting new links.");
 
   const scrapedLinks = await readFile(configs.dataDirectory, configs.links.saveTo);
@@ -38,7 +38,7 @@ export async function extractNewLinks(html: string, configs: ReturnType<typeof g
  */
 export async function createSubPageConfigs(
   urls: string[],
-  scraperConfigs: ReturnType<typeof getConfigs>,
+  scraperConfigs: ScraperConfig,
 ) {
   const { siteUrl, dataDirectory, savedPages: files } = scraperConfigs;
   return urls
@@ -61,7 +61,7 @@ export async function createSubPageConfigs(
 
 export async function saveNewLinks(
   links: { url: string; saveTo: string }[],
-  configs: ReturnType<typeof getConfigs>,
+  configs: ScraperConfig,
 ) {
   logger.info(`Saving new links (${links.length} candidate(s)).`);
   for (const link of links) {

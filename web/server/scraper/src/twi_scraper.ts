@@ -1,7 +1,7 @@
 import { getConfigs } from "../configs/twi-scraper.ts";
-import { scrapePages } from "./extractors.ts";
 import { createSubPageConfigs, extractNewLinks, saveNewLinks } from "./links.ts";
 import { cleanUpPages } from "./page_cleanup.ts";
+import { scrapePages } from "./page_scraper.ts";
 import { readFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
 
