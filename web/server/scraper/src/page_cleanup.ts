@@ -6,10 +6,13 @@ import { getLogger } from "./utils/logger.ts";
 
 const logger = getLogger("twi_scraper");
 
-export async function cleanUpPages(filePaths: string[], configs: ScraperConfig) {
+export async function cleanUpPages(
+  filePaths: string[],
+  configs: ScraperConfig,
+) {
   if (filePaths.length < 1) {
     logger.error("cleanUpPages called with empty array.");
-    throw Error("Empty array");
+    return;
   }
   logger.info(`Cleaning up ${filePaths.length} file(s).`);
 
