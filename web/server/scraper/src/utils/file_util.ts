@@ -8,22 +8,12 @@ import {
   stat,
 } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { getLogger } from "./logger.ts";
+import { pathInDataDirectory } from "./paths.ts";
+
+export { getProjectRoot, pathFromRoot, pathInDataDirectory } from "./paths.ts";
 
 const logger = getLogger("file_util");
-
-export function getProjectRoot() {
-  return fileURLToPath(new URL("../..", import.meta.url));
-}
-
-export function pathFromRoot(...paths: string[]) {
-  return join(getProjectRoot(), ...paths);
-}
-
-export function pathInDataDirectory(...paths: string[]) {
-  return pathFromRoot("data", ...paths);
-}
 
 export async function appendToFileWithBackup(
   content: string,
@@ -31,19 +21,24 @@ export async function appendToFileWithBackup(
 ) {
   const fullPath = pathInDataDirectory(...paths);
   logger.debug(`Backing up ${fullPath}.`);
-  const existingContent = await readTextFile(fullPath, "utf8");
-  await writeAtomically(fullPath + ".bak", existingContent);
-  logger.debug(`Backup saved to ${fullPath}.bak.`);
-  await writeAtomically(fullPath, existingContent + content);
+  await appendContent(fullPath, content, true);
   logger.debug(`Appended ${content.length} char(s) to ${fullPath}.`);
 }
 
 export async function appendToFile(content: string, ...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
   logger.debug(`Appending ${content.length} char(s) to ${filePath}.`);
-  const existingContent = await readTextFile(filePath, "utf8");
-  await writeAtomically(filePath, existingContent + content);
+  await appendContent(filePath, content);
   logger.debug(`Append completed for ${filePath}.`);
+}
+
+async function appendContent(filePath: string, content: string, createBackup = false) {
+  const existingContent = await readTextFile(filePath, "utf8");
+  if (createBackup) {
+    await writeAtomically(filePath + ".bak", existingContent);
+    logger.debug(`Backup saved to ${filePath}.bak.`);
+  }
+  await writeAtomically(filePath, existingContent + content);
 }
 
 export async function saveFile(content: string, ...paths: string[]) {
@@ -83,26 +78,35 @@ async function writeAtomically(filePath: string, content: string) {
 export async function readFile(...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
   try {
-    await stat(filePath);
-  } catch {
-    logger.error(`File not found: ${filePath}`);
-    throw Error(`File ${filePath} does not exist.`);
+    const content = await readTextFile(filePath, "utf8");
+    logger.debug(`Retrieving file ${filePath}.`);
+    return content;
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      logger.error(`File not found: ${filePath}`);
+      throw new Error(`File ${filePath} does not exist.`, { cause: error });
+    }
+    throw error;
   }
-  logger.debug(`Retrieving file ${filePath}.`);
-  return readTextFile(filePath, "utf8");
 }
 
 export async function fileExists(...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
-  let exists: boolean;
   try {
     await stat(filePath);
-    exists = true;
-  } catch {
-    exists = false;
+    logger.debug(`File ${filePath} exists.`);
+    return true;
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      logger.debug(`File ${filePath} does not exist.`);
+      return false;
+    }
+    throw error;
   }
-  logger.debug(`File ${filePath} ${exists ? "exist" : "does not exist"}.`);
-  return exists;
+}
+
+function isNotFoundError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 export async function ls(...paths: string[]) {
