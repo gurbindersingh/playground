@@ -35,8 +35,8 @@ export async function appendToFile(content: string, ...paths: string[]) {
 async function appendContent(filePath: string, content: string, createBackup = false) {
   const existingContent = await readTextFile(filePath, "utf8");
   if (createBackup) {
-    await writeAtomically(filePath + ".bak", existingContent);
-    logger.debug(`Backup saved to ${filePath}.bak.`);
+    await writeWithBackup(filePath, existingContent + content, existingContent);
+    return;
   }
   await writeAtomically(filePath, existingContent + content);
 }
@@ -44,6 +44,36 @@ async function appendContent(filePath: string, content: string, createBackup = f
 export async function saveFile(content: string, ...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
   logger.debug(`Saving file ${filePath}.`);
+  await writeAtomically(filePath, content);
+}
+
+export async function saveFileWithBackup(content: string, ...paths: string[]) {
+  const filePath = pathInDataDirectory(...paths);
+  await writeWithBackup(filePath, content);
+}
+
+async function writeWithBackup(
+  filePath: string,
+  content: string,
+  existingContent?: string,
+) {
+  let contentToBackUp = existingContent;
+  if (contentToBackUp === undefined) {
+    try {
+      contentToBackUp = await readTextFile(filePath, "utf8");
+    } catch (error) {
+      if (!isNotFoundError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  if (contentToBackUp !== undefined) {
+    await writeAtomically(filePath + ".bak", contentToBackUp);
+    logger.debug(`Backup saved to ${filePath}.bak.`);
+  }
+
+  logger.debug(`Saving file ${filePath} with backup.`);
   await writeAtomically(filePath, content);
 }
 
