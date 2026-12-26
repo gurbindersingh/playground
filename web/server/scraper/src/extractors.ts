@@ -31,6 +31,7 @@ export async function scrapePages(
     url: string;
     saveTo: string;
   }[],
+  dataDirectory: string
 ) {
   logger.info(`Scraping ${pages.length} page(s).`);
   const browser = await chromium.launch();
@@ -51,7 +52,7 @@ export async function scrapePages(
 
     const content = await browserPage.content();
     logger.debug(`Page content: ${content.length} chars.`);
-    await saveFile(content, pageConfig.saveTo);
+    await saveFile(content, dataDirectory, pageConfig.saveTo);
     pagesContent.push(content);
     await new Promise((res) => setTimeout(res, randomDelay()));
   }

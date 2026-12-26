@@ -111,7 +111,7 @@ async function saveNewLinks(
       await fileExists(
         configs.dataDirectory,
         configs.savedPages.cleaned,
-        link.saveTo,
+        path.basename(link.saveTo),
       )
     ) {
       logger.info(`Adding link ${link.url} to scraped pages.`);
@@ -148,7 +148,7 @@ async function main() {
           readFile(configs.dataDirectory, page.saveTo),
         ),
       )
-    : await scrapePages(configs.startPages);
+    : await scrapePages(configs.startPages, configs.dataDirectory);
   // Use a Set here to filter out duplicate URLs.
   const newLinks: string[] = (
     await Promise.all(
@@ -161,7 +161,7 @@ async function main() {
   logger.debug(`Scraping ${newPagesConfigs.length} page(s).`);
   isMock
     ? await Promise.all(newPagesConfigs.map((conf) => readFile(conf.saveTo)))
-    : await scrapePages(newPagesConfigs);
+    : await scrapePages(newPagesConfigs, configs.dataDirectory);
 
   await cleanUpPages(
     newPagesConfigs
