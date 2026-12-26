@@ -1,13 +1,9 @@
 import path from "node:path";
 import { getConfigs } from "../configs/twi-scraper.ts";
 import { extractLinks, reduceToText, scrapePages } from "./extractors.ts";
-import {
-  appendToFileWithBackup,
-  fileExists,
-  readFile,
-  saveFile,
-} from "./utils/file_util.ts";
+import { appendToFileWithBackup, fileExists, readFile, saveFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
+import { config } from "node:process";
 
 const logger = getLogger("twi_scraper");
 
@@ -18,16 +14,10 @@ const logger = getLogger("twi_scraper");
  * @param html HTML page from which to extract the links.
  * @param configs Scraper configs.
  * @returns A list of URLs that have not already been scraped.  */
-async function extractNewLinks(
-  html: string,
-  configs: ReturnType<typeof getConfigs>,
-) {
+async function extractNewLinks(html: string, configs: ReturnType<typeof getConfigs>) {
   logger.info("Extracting new links.");
 
-  const scrapedLinks = await readFile(
-    configs.dataDirectory,
-    configs.links.saveTo,
-  );
+  const scrapedLinks = await readFile(configs.dataDirectory, configs.links.saveTo);
   // Filter out all outgoing links (those that point to other sites) and links
   // that have already been scraped.
   const allLinks = extractLinks(html, configs.links.selector);
@@ -46,10 +36,7 @@ async function extractNewLinks(
  * @param scraperConfigs Scraper configs.
  * @returns A list of page configs.
  */
-async function createSubPageConfigs(
-  urls: string[],
-  scraperConfigs: ReturnType<typeof getConfigs>,
-) {
+async function createSubPageConfigs(urls: string[], scraperConfigs: ReturnType<typeof getConfigs>) {
   const { siteUrl, dataDirectory, savedPages: files } = scraperConfigs;
   return urls
     .map((url) => ({
@@ -69,10 +56,7 @@ async function createSubPageConfigs(
     }));
 }
 
-async function cleanUpPages(
-  filePaths: string[],
-  configs: ReturnType<typeof getConfigs>,
-) {
+async function cleanUpPages(filePaths: string[], configs: ReturnType<typeof getConfigs>) {
   if (filePaths.length < 1) {
     logger.error("cleanUpPages called with empty array.");
     throw Error("Empty array");
@@ -88,6 +72,10 @@ async function cleanUpPages(
     );
 
     const cleanedPage = reduceToText(html, configs.textNodes);
+    if (cleanedPage === "<html></html>") {
+      logger.error(`File ${filePath} did not match any of the selectors`);
+      continue;
+    }
     if (configs.filters.some((filter) => cleanedPage.includes(filter))) {
       logger.warn(`Skipping ${filePath} (matches exclusion filter).`);
       continue;
@@ -115,11 +103,7 @@ async function saveNewLinks(
       )
     ) {
       logger.info(`Adding link ${link.url} to scraped pages.`);
-      appendToFileWithBackup(
-        "\n" + link.url,
-        configs.dataDirectory,
-        configs.links.saveTo,
-      );
+      await appendToFileWithBackup("\n" + link.url, configs.dataDirectory, configs.links.saveTo);
     } else {
       logger.warn(`Skipping ${link.url} (cleaned file not found).`);
     }
@@ -144,16 +128,12 @@ async function main() {
 
   const startPagesHtml: string[] = isMock
     ? await Promise.all(
-        configs.startPages.map((page) =>
-          readFile(configs.dataDirectory, page.saveTo),
-        ),
+        configs.startPages.map((page) => readFile(configs.dataDirectory, page.saveTo)),
       )
     : await scrapePages(configs.startPages, configs.dataDirectory);
   // Use a Set here to filter out duplicate URLs.
   const newLinks: string[] = (
-    await Promise.all(
-      startPagesHtml.map((page) => extractNewLinks(page, configs)),
-    )
+    await Promise.all(startPagesHtml.map((page) => extractNewLinks(page, configs)))
   ).flatMap((links) => links);
   logger.info(`Found ${newLinks.length} new link(s) to scrape.`);
 
@@ -164,10 +144,7 @@ async function main() {
     : await scrapePages(newPagesConfigs, configs.dataDirectory);
 
   await cleanUpPages(
-    newPagesConfigs
-      // FIXME: the clean up function expects the file name, not full path
-      .map((conf) => conf.saveTo)
-      .sort((a, b) => a.localeCompare(b)),
+    newPagesConfigs.map((conf) => conf.saveTo).sort((a, b) => a.localeCompare(b)),
     configs,
   );
   await saveNewLinks(newPagesConfigs, configs);

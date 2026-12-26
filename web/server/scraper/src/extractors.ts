@@ -41,14 +41,14 @@ export async function scrapePages(
   for (const pageConfig of pages) {
     logger.info(`Extracting page ${pageConfig.url}.`);
     const browserPage = await browser.newPage();
-    const t0 = Date.now();
+    const startTime= Date.now();
     try {
       await browserPage.goto(pageConfig.url);
     } catch (err) {
       logger.error(`Failed to load ${pageConfig.url}: ${err}`);
       continue;
     }
-    logger.debug(`Page loaded in ${Date.now() - t0} ms.`);
+    logger.debug(`Page loaded in ${Date.now() - startTime} ms.`);
 
     const content = await browserPage.content();
     logger.debug(`Page content: ${content.length} chars.`);
