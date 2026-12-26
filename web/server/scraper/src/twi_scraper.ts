@@ -18,7 +18,7 @@ const logger = getLogger("twi_scraper");
  * 5. Clean up pages.
  */
 async function main() {
-  const isMock = true;
+  const isMock = process.env.IS_MOCK?.toLowerCase() !== "false";
   const configs = getConfigs();
   logger.info(`Starting scraper in ${isMock ? "mock" : "live"} mode.`);
   logger.debug(`Fetching ${configs.startPages.length} start page(s).`);
