@@ -1,7 +1,7 @@
 import path from "node:path";
 import { extractLinks } from "./html_extractors.ts";
 import type { ScraperConfig } from "./types.ts";
-import { fileExists, readFile, saveFileWithBackup } from "./utils/file_util.ts";
+import { fileExists, readFile, saveFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
 
 const logger = getLogger("twi_scraper");
@@ -83,7 +83,7 @@ export async function saveNewLinks(
 
   if (linksToSave.length > 0) {
     const savedLinks = await readSavedLinks(configs);
-    await saveFileWithBackup(
+    await saveFile(
       JSON.stringify([...savedLinks, ...linksToSave], null, 2) + "\n",
       configs.dataDirectory,
       configs.links.saveTo,

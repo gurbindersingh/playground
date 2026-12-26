@@ -32,10 +32,14 @@ export async function appendToFile(content: string, ...paths: string[]) {
   logger.debug(`Append completed for ${filePath}.`);
 }
 
-async function appendContent(filePath: string, content: string, createBackup = false) {
+async function appendContent(
+  filePath: string,
+  content: string,
+  createBackup = false,
+) {
   const existingContent = await readTextFile(filePath, "utf8");
   if (createBackup) {
-    await writeWithBackup(filePath, existingContent + content, existingContent);
+    await writeWithBackup(filePath, existingContent + content);
     return;
   }
   await writeAtomically(filePath, existingContent + content);
@@ -43,41 +47,75 @@ async function appendContent(filePath: string, content: string, createBackup = f
 
 export async function saveFile(content: string, ...paths: string[]) {
   const filePath = pathInDataDirectory(...paths);
-  logger.debug(`Saving file ${filePath}.`);
-  await writeAtomically(filePath, content);
-}
-
-export async function saveFileWithBackup(content: string, ...paths: string[]) {
-  const filePath = pathInDataDirectory(...paths);
+  logger.debug(`Saving file ${filePath} with backup.`);
   await writeWithBackup(filePath, content);
 }
 
-async function writeWithBackup(
-  filePath: string,
-  content: string,
-  existingContent?: string,
-) {
-  let contentToBackUp = existingContent;
-  if (contentToBackUp === undefined) {
+/**
+ * Replaces a file after moving its current contents to a `.bak` file.
+ * If promotion of the staged replacement fails, this attempts to restore the
+ * original file.
+ *
+ * @param filePath Absolute path to the file to replace.
+ * @param content New UTF-8 content for the file.
+ */
+async function writeWithBackup(filePath: string, content: string) {
+  const temporaryPath = await writeTemporaryFile(filePath, content);
+  const backupPath = filePath + ".bak";
+  let originalMoved = false;
+
+  try {
     try {
-      contentToBackUp = await readTextFile(filePath, "utf8");
+      await rename(filePath, backupPath);
+      originalMoved = true;
     } catch (error) {
       if (!isNotFoundError(error)) {
         throw error;
       }
     }
-  }
 
-  if (contentToBackUp !== undefined) {
-    await writeAtomically(filePath + ".bak", contentToBackUp);
-    logger.debug(`Backup saved to ${filePath}.bak.`);
-  }
+    try {
+      await rename(temporaryPath, filePath);
+    } catch (error) {
+      if (originalMoved) {
+        try {
+          await rename(backupPath, filePath);
+          logger.warn(`Restored ${filePath} from ${backupPath}.`);
+        } catch (restoreError) {
+          throw new AggregateError(
+            [error, restoreError],
+            `Failed to replace ${filePath}; the original remains at ${backupPath}.`,
+            { cause: error },
+          );
+        }
+      }
+      throw error;
+    }
 
-  logger.debug(`Saving file ${filePath} with backup.`);
-  await writeAtomically(filePath, content);
+    if (originalMoved) {
+      logger.debug(`Moved ${filePath} to ${backupPath}.`);
+    }
+    logger.debug(`Atomically replaced ${filePath}.`);
+  } finally {
+    await rm(temporaryPath, { force: true });
+  }
 }
 
 async function writeAtomically(filePath: string, content: string) {
+  const temporaryPath = await writeTemporaryFile(filePath, content);
+
+  try {
+    await rename(temporaryPath, filePath);
+    logger.debug(`Atomically replaced ${filePath}.`);
+  } catch (error) {
+    logger.error(`Failed to atomically write ${filePath}: ${error}`);
+    throw error;
+  } finally {
+    await rm(temporaryPath, { force: true });
+  }
+}
+
+async function writeTemporaryFile(filePath: string, content: string) {
   const temporaryPath = join(
     dirname(filePath),
     `.${basename(filePath)}.${randomUUID()}.tmp`,
@@ -91,16 +129,17 @@ async function writeAtomically(filePath: string, content: string) {
     await temporaryFile.sync();
     await temporaryFile.close();
     temporaryFile = undefined;
-    await rename(temporaryPath, filePath);
-    logger.debug(`Atomically replaced ${filePath}.`);
+    return temporaryPath;
   } catch (error) {
-    logger.error(`Failed to atomically write ${filePath}: ${error}`);
+    logger.error(`Failed to stage file ${filePath}: ${error}`);
     throw error;
   } finally {
     try {
       await temporaryFile?.close();
     } finally {
-      await rm(temporaryPath, { force: true });
+      if (temporaryFile) {
+        await rm(temporaryPath, { force: true });
+      }
     }
   }
 }
