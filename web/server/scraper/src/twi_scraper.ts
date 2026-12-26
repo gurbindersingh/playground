@@ -1,114 +1,11 @@
-import path from "node:path";
 import { getConfigs } from "../configs/twi-scraper.ts";
-import { extractLinks, reduceToText, scrapePages } from "./extractors.ts";
-import { appendToFileWithBackup, fileExists, readFile, saveFile } from "./utils/file_util.ts";
+import { scrapePages } from "./extractors.ts";
+import { createSubPageConfigs, extractNewLinks, saveNewLinks } from "./links.ts";
+import { cleanUpPages } from "./page_cleanup.ts";
+import { readFile } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
-import { config } from "node:process";
 
 const logger = getLogger("twi_scraper");
-
-/**
- * Extracts the URLs from all anchor tags on this page. The results only
- * contain URLs that match the current site.
- *
- * @param html HTML page from which to extract the links.
- * @param configs Scraper configs.
- * @returns A list of URLs that have not already been scraped.  */
-async function extractNewLinks(html: string, configs: ReturnType<typeof getConfigs>) {
-  logger.info("Extracting new links.");
-
-  const scrapedLinks = await readFile(configs.dataDirectory, configs.links.saveTo);
-  // Filter out all outgoing links (those that point to other sites) and links
-  // that have already been scraped.
-  const allLinks = extractLinks(html, configs.links.selector);
-  logger.debug(`Found ${allLinks.length} total link(s) in page.`);
-  const newLinks = allLinks.filter(
-    (link) => link.startsWith(configs.siteUrl) && !scrapedLinks.includes(link),
-  );
-  logger.debug(`${newLinks.length} new link(s) after filtering external and already-scraped URLs.`);
-  return newLinks;
-}
-
-/**
- * Creates the necessary page configs for scraping.
- *
- * @param urls The links for which to create the configs.
- * @param scraperConfigs Scraper configs.
- * @returns A list of page configs.
- */
-async function createSubPageConfigs(urls: string[], scraperConfigs: ReturnType<typeof getConfigs>) {
-  const { siteUrl, dataDirectory, savedPages: files } = scraperConfigs;
-  return urls
-    .map((url) => ({
-      url: url,
-      saveTo: url.substring(siteUrl.length).replaceAll("/", "."),
-      endsWithSlash: url.endsWith("/"),
-    }))
-    .map((pageConfig) => ({
-      url: pageConfig.url,
-      saveTo: pageConfig.endsWithSlash
-        ? pageConfig.saveTo.substring(0, pageConfig.saveTo.length - 1)
-        : pageConfig.saveTo,
-    }))
-    .map((config) => ({
-      ...config,
-      saveTo: `${dataDirectory}/${files.raw}/${config.saveTo}.html`,
-    }));
-}
-
-async function cleanUpPages(filePaths: string[], configs: ReturnType<typeof getConfigs>) {
-  if (filePaths.length < 1) {
-    logger.error("cleanUpPages called with empty array.");
-    throw Error("Empty array");
-  }
-  logger.info(`Cleaning up ${filePaths.length} file(s).`);
-
-  for (const filePath of filePaths) {
-    logger.debug(`Cleaning up file ${filePath}`);
-    const html = await readFile(
-      configs.dataDirectory,
-      configs.savedPages.raw,
-      path.basename(filePath),
-    );
-
-    const cleanedPage = reduceToText(html, configs.textNodes);
-    if (cleanedPage === "<html></html>") {
-      logger.error(`File ${filePath} did not match any of the selectors`);
-      continue;
-    }
-    if (configs.filters.some((filter) => cleanedPage.includes(filter))) {
-      logger.warn(`Skipping ${filePath} (matches exclusion filter).`);
-      continue;
-    } else
-      await saveFile(
-        cleanedPage,
-        configs.dataDirectory,
-        configs.savedPages.cleaned,
-        path.basename(filePath),
-      );
-  }
-}
-
-async function saveNewLinks(
-  links: { url: string; saveTo: string }[],
-  configs: ReturnType<typeof getConfigs>,
-) {
-  logger.info(`Saving new links (${links.length} candidate(s)).`);
-  for (const link of links) {
-    if (
-      await fileExists(
-        configs.dataDirectory,
-        configs.savedPages.cleaned,
-        path.basename(link.saveTo),
-      )
-    ) {
-      logger.info(`Adding link ${link.url} to scraped pages.`);
-      await appendToFileWithBackup("\n" + link.url, configs.dataDirectory, configs.links.saveTo);
-    } else {
-      logger.warn(`Skipping ${link.url} (cleaned file not found).`);
-    }
-  }
-}
 
 /**
  * Entry point for the scraper.
