@@ -1,7 +1,7 @@
 import path from "node:path";
 import { extractLinks } from "./html_extractors.ts";
 import type { ScraperConfig } from "./types.ts";
-import { appendToFileWithBackup, fileExists, readFile } from "./utils/file_util.ts";
+import { fileExists, readFile, saveFileWithBackup } from "./utils/file_util.ts";
 import { getLogger } from "./utils/logger.ts";
 
 const logger = getLogger("twi_scraper");
@@ -16,16 +16,17 @@ const logger = getLogger("twi_scraper");
  */
 export async function extractNewLinks(html: string, configs: ScraperConfig) {
   logger.info("Extracting new links.");
-
-  const scrapedLinks = await readFile(configs.dataDirectory, configs.links.saveTo);
   // Filter out all outgoing links (those that point to other sites) and links
   // that have already been scraped.
   const allLinks = extractLinks(html, configs.links.selector);
   logger.debug(`Found ${allLinks.length} total link(s) in page.`);
+  const scrapedLinks = await readSavedLinks(configs);
   const newLinks = allLinks.filter(
     (link) => link.startsWith(configs.siteUrl) && !scrapedLinks.includes(link),
   );
-  logger.debug(`${newLinks.length} new link(s) after filtering external and already-scraped URLs.`);
+  logger.debug(
+    `${newLinks.length} new link(s) after filtering external and already-scraped URLs.`,
+  );
   return newLinks;
 }
 
@@ -64,6 +65,7 @@ export async function saveNewLinks(
   configs: ScraperConfig,
 ) {
   logger.info(`Saving new links (${links.length} candidate(s)).`);
+  const linksToSave: string[] = [];
   for (const link of links) {
     if (
       await fileExists(
@@ -73,9 +75,38 @@ export async function saveNewLinks(
       )
     ) {
       logger.info(`Adding link ${link.url} to scraped pages.`);
-      await appendToFileWithBackup("\n" + link.url, configs.dataDirectory, configs.links.saveTo);
+      linksToSave.push(link.url);
     } else {
       logger.warn(`Skipping ${link.url} (cleaned file not found).`);
     }
   }
+
+  if (linksToSave.length > 0) {
+    const savedLinks = await readSavedLinks(configs);
+    await saveFileWithBackup(
+      JSON.stringify([...savedLinks, ...linksToSave], null, 2) + "\n",
+      configs.dataDirectory,
+      configs.links.saveTo,
+    );
+  }
+}
+
+async function readSavedLinks(configs: ScraperConfig): Promise<string[]> {
+  const { dataDirectory, links } = configs;
+  if (await fileExists(dataDirectory, links.saveTo)) {
+    const savedLinks: unknown = JSON.parse(
+      await readFile(dataDirectory, links.saveTo),
+    );
+    if (
+      !Array.isArray(savedLinks) ||
+      !savedLinks.every((link) => typeof link === "string")
+    ) {
+      throw new Error(
+        `Expected ${links.saveTo} to contain a JSON array of URLs.`,
+      );
+    }
+    return savedLinks;
+  }
+
+  return [];
 }

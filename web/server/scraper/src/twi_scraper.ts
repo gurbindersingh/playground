@@ -36,6 +36,7 @@ async function main() {
 }
 
 async function runMocked(configs: ScraperConfig) {
+  // Read the already scraped start page from the file system
   const startPagesHtml = await Promise.all(
     configs.startPages.map((page) =>
       readFile(configs.dataDirectory, page.saveTo),
