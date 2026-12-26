@@ -84,7 +84,7 @@ export async function saveNewLinks(
   if (linksToSave.length > 0) {
     const savedLinks = await readSavedLinks(configs);
     await saveFile(
-      JSON.stringify([...savedLinks, ...linksToSave], null, 2) + "\n",
+      JSON.stringify({ links: [...savedLinks, ...linksToSave] }, null, 2) + "\n",
       configs.dataDirectory,
       configs.links.saveTo,
     );
@@ -94,15 +94,25 @@ export async function saveNewLinks(
 async function readSavedLinks(configs: ScraperConfig): Promise<string[]> {
   const { dataDirectory, links } = configs;
   if (await fileExists(dataDirectory, links.saveTo)) {
-    const savedLinks: unknown = JSON.parse(
+    const savedData: unknown = JSON.parse(
       await readFile(dataDirectory, links.saveTo),
     );
+    let savedLinks: unknown;
+    if (Array.isArray(savedData)) {
+      savedLinks = savedData;
+    } else if (
+      typeof savedData === "object" &&
+      savedData !== null &&
+      "links" in savedData
+    ) {
+      savedLinks = savedData.links;
+    }
     if (
       !Array.isArray(savedLinks) ||
       !savedLinks.every((link) => typeof link === "string")
     ) {
       throw new Error(
-        `Expected ${links.saveTo} to contain a JSON array of URLs.`,
+        `Expected ${links.saveTo} to contain an object with a links array of URLs.`,
       );
     }
     return savedLinks;
