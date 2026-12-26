@@ -1,5 +1,9 @@
 import { getConfigs } from "../configs/twi-scraper.ts";
-import { createSubPageConfigs, extractNewLinks, saveNewLinks } from "./links.ts";
+import {
+  createSubPageConfigs,
+  extractNewLinks,
+  saveNewLinks,
+} from "./links.ts";
 import { cleanUpPages } from "./page_cleanup.ts";
 import { scrapePages } from "./page_scraper.ts";
 import type { ScraperConfig } from "./types.ts";
@@ -33,10 +37,14 @@ async function main() {
 
 async function runMocked(configs: ScraperConfig) {
   const startPagesHtml = await Promise.all(
-    configs.startPages.map((page) => readFile(configs.dataDirectory, page.saveTo)),
+    configs.startPages.map((page) =>
+      readFile(configs.dataDirectory, page.saveTo),
+    ),
   );
   const newLinks: string[] = (
-    await Promise.all(startPagesHtml.map((page) => extractNewLinks(page, configs)))
+    await Promise.all(
+      startPagesHtml.map((page) => extractNewLinks(page, configs)),
+    )
   ).flatMap((links) => links);
   logger.info(`Found ${newLinks.length} new link(s) to scrape.`);
 
@@ -45,16 +53,23 @@ async function runMocked(configs: ScraperConfig) {
   await Promise.all(newPagesConfigs.map((conf) => readFile(conf.saveTo)));
 
   await cleanUpPages(
-    newPagesConfigs.map((conf) => conf.saveTo).sort((a, b) => a.localeCompare(b)),
+    newPagesConfigs
+      .map((conf) => conf.saveTo)
+      .sort((a, b) => a.localeCompare(b)),
     configs,
   );
   await saveNewLinks(newPagesConfigs, configs);
 }
 
 async function runLive(configs: ScraperConfig) {
-  const startPagesHtml = await scrapePages(configs.startPages, configs.dataDirectory);
+  const startPagesHtml = await scrapePages(
+    configs.startPages,
+    configs.dataDirectory,
+  );
   const newLinks: string[] = (
-    await Promise.all(startPagesHtml.map((page) => extractNewLinks(page, configs)))
+    await Promise.all(
+      startPagesHtml.map((page) => extractNewLinks(page, configs)),
+    )
   ).flatMap((links) => links);
   logger.info(`Found ${newLinks.length} new link(s) to scrape.`);
 
@@ -63,7 +78,9 @@ async function runLive(configs: ScraperConfig) {
   await scrapePages(newPagesConfigs, configs.dataDirectory);
 
   await cleanUpPages(
-    newPagesConfigs.map((conf) => conf.saveTo).sort((a, b) => a.localeCompare(b)),
+    newPagesConfigs
+      .map((conf) => conf.saveTo)
+      .sort((a, b) => a.localeCompare(b)),
     configs,
   );
   await saveNewLinks(newPagesConfigs, configs);
